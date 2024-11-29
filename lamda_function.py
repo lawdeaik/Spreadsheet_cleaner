@@ -1,55 +1,54 @@
+from flask import Flask, request, jsonify
 import pandas as pd
-import json
 
-def lambda_handler(event, context):
-    """
-    Lambda function to clean a messy spreadsheet.
-    """
+# Initialize the Flask app
+app = Flask(__name__)
+
+# Test endpoint to confirm the app is running
+@app.route('/')
+def home():
+    print("Home route accessed")  # Debug statement
+    return "Spreadsheet Cleaner API is running!", 200
+
+# Endpoint for cleaning spreadsheets
+@app.route('/process', methods=['POST'])
+def process_file():
     try:
-        # Extract input parameters from the event
-        file_url = event.get('file_url')
-        placeholder = event.get('placeholder', "N/A")
-        format_columns = event.get('format_columns', None)
+        print("Received a POST request to /process")  # Debug statement
 
-        # Example: Simulate downloading the file (Replace this in production)
-        input_file = "/tmp/input_spreadsheet.xlsx"
-        output_file = "cleaned_spreadsheet.xlsx"
+        # Get request data
+        data = request.get_json()
+        placeholder = data.get("placeholder", "N/A")  # Default placeholder if not provided
+        print(f"Placeholder value: {placeholder}")  # Debug statement
 
-        # Simulated DataFrame
+        # Simulated spreadsheet data (Replace with actual file handling logic later)
         df = pd.DataFrame({
-            "Name": [" Alice ", "Bob", "Charlie", " Alice ", "Eve"],
-            "Date": ["2023-11-25", "2023/11/26", None, "2023-11-25 ", "11-27-2023"],
-            "Sales": ["100.0", "200.00", None, "100.0 ", "300"]
+            "Name": [" Alice ", "Bob", "Charlie"],
+            "Date": ["2023-11-25", None, "2023/11/26"],
+            "Sales": ["100.0", None, "200"]
         })
+        print("Initial DataFrame created:\n", df)  # Debug statement
 
-        # Perform cleaning operations
+        # Perform cleaning
         df = df.drop_duplicates()
+        print("Duplicates dropped:\n", df)  # Debug statement
+
         df = df.applymap(lambda x: x.strip() if isinstance(x, str) else x)
+        print("Whitespace stripped from string columns:\n", df)  # Debug statement
+
         df = df.fillna(placeholder)
-        if format_columns:
-            for col, col_format in format_columns.items():
-                if col in df.columns:
-                    if col_format == "datetime":
-                        df[col] = pd.to_datetime(df[col], errors="coerce")
-                    elif col_format == "float":
-                        df[col] = pd.to_numeric(df[col], errors="coerce")
-                    elif col_format == "int":
-                        df[col] = pd.to_numeric(df[col], errors="coerce").fillna(0).astype(int)
+        print("Missing values replaced with placeholder:\n", df)  # Debug statement
 
-        # Save cleaned file to /tmp
-        df.to_excel(output_file, index=False)
+        # Convert cleaned data to a dictionary and send it as a JSON response
+        response = {"status": "success", "cleaned_data": df.to_dict()}
+        print("DataFrame cleaned successfully. Response ready.")  # Debug statement
+        return jsonify(response), 200
 
-        return {
-            "statusCode": 200,
-            "body": json.dumps({
-                "message": "Spreadsheet cleaned successfully",
-                "output_file": output_file
-            })
-        }
     except Exception as e:
-        return {
-            "statusCode": 500,
-            "body": json.dumps({"error": str(e)})
-        }
+        print(f"Error during processing: {e}")  # Debug statement
+        return jsonify({"status": "error", "message": str(e)}), 500
 
-print("Script ran successfully!")
+# Run the Flask app
+if __name__ == '__main__':
+    print("Starting Flask app...")  # Debug statement
+    app.run(host='0.0.0.0', port=5001)
